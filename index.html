@@ -1,0 +1,64 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>𓆩 𝑪𝑰𝑵𝑬𝑿 𝑨𝑰 𓆪</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+body{margin:0;background:#0c0616;color:#f4ecff;font-family:Tahoma,sans-serif;line-height:1.7}
+img,video{width:100%;display:block}main{max-width:640px;margin:auto;padding:16px}.cover{max-width:960px;margin:auto}
+h1{text-align:center;color:#e9b85c}label{display:block;margin-top:16px}
+input:not([type=checkbox]),textarea,select{box-sizing:border-box;width:100%;padding:12px;background:#1a0f2c;color:inherit;border:1px solid #6b3fb0;border-radius:6px;font:inherit}
+button{width:100%;margin-top:20px;padding:14px;background:#e9b85c;color:#1a0f2c;border:0;border-radius:6px;font:bold 18px Tahoma}button:disabled{opacity:.5}
+</style></head><body>
+<img class="cover" src="cover.jpg" alt="CINEX AI">
+<main><h1>𓆩 𝑪𝑰𝑵𝑬𝑿 𝑨𝑰 𓆪</h1>
+<div id="auth"><p>سجّل الدخول بحساب جوجل</p><div id="gbtn"></div></div>
+<div id="app" hidden><p id="who"></p>
+<fieldset><legend>شخصية 1</legend><input class="n" placeholder="الاسم"><input type="file" class="p" accept="image/png,image/jpeg,image/webp"></fieldset><fieldset><legend>شخصية 2</legend><input class="n" placeholder="الاسم"><input type="file" class="p" accept="image/png,image/jpeg,image/webp"></fieldset><fieldset><legend>شخصية 3</legend><input class="n" placeholder="الاسم"><input type="file" class="p" accept="image/png,image/jpeg,image/webp"></fieldset><fieldset><legend>شخصية 4</legend><input class="n" placeholder="الاسم"><input type="file" class="p" accept="image/png,image/jpeg,image/webp"></fieldset>
+<label>فكرة أو سيناريو المسلسل<textarea id="story" rows="8" placeholder="اكتب الفكرة أو الصق السيناريو، والذكاء الاصطناعي هيكمل الباقي"></textarea></label>
+<label>لغة الحوار<select id="lang"><option value="ar">عربي</option><option value="en">English</option></select></label>
+<label>عدد الحلقات<input type="number" id="eps" min="1" max="100" value="1"></label>
+<label>دقايق كل حلقة (1 لـ 8)<input type="number" id="mins" min="1" max="8" value="1"></label>
+<label><input type="checkbox" id="ok"> كل أصحاب الصور بالغين وموافقين</label>
+<button id="go">ابدأ الإنشاء</button>
+<div id="admin" hidden><h2>الأدمن</h2><input id="ue" placeholder="إيميل المستخدم"><input id="uq" type="number" placeholder="عدد الحلقات" value="5"><button id="ua">إضافة أو تعديل</button><pre id="ul"></pre></div>
+</div>
+<p id="status" role="status"></p><div id="out"></div></main>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('status').textContent=t,q=s=>[...document.querySelectorAll(s)];
+const b64=f=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(f)});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let token='',H=()=>({Authorization:'Bearer '+token});
+async function users(post){
+  const r=await fetch('/api/admin/users',{method:'POST',headers:H(),body:JSON.stringify(post||{})}),d=await r.json();
+  if(!r.ok)return say(d.error);
+  $('ul').textContent=Object.entries(d.users).map(([e,u])=>e+' : '+u.quota+' حلقة').join('\n')||'لا يوجد مستخدمين';
+}
+async function signedIn({credential}){
+  const r=await fetch('/api/login',{method:'POST',body:JSON.stringify({credential})}),d=await r.json();
+  if(!r.ok)return say(d.error);
+  token=d.token;$('who').textContent=d.email+(d.admin?' (الأدمن)':' | رصيدك '+d.quota+' حلقة');
+  $('auth').hidden=true;$('app').hidden=false;say('');
+  if(d.admin){$('admin').hidden=false;users()}
+}
+window.onGoogleLibraryLoad=async()=>{
+  const {clientId}=await(await fetch('/api/config')).json();
+  google.accounts.id.initialize({client_id:clientId,callback:signedIn});
+  google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',locale:'ar'});
+};
+$('ua').onclick=()=>users({email:$('ue').value,quota:Number($('uq').value)});
+$('go').onclick=async()=>{
+  const chars=[],pics=q('.p');
+  for(let i=0;i<4;i++){const f=pics[i].files[0],n=q('.n')[i].value.trim();if(f&&n)chars.push({name:n,mime:f.type,data:await b64(f)})}
+  const eps=Number($('eps').value),mins=Number($('mins').value);
+  if(!chars.length||!$('story').value.trim())return say('أضف القصة وشخصية باسمها وصورتها');
+  if(!confirm(`التكلفة التقريبية لحد ${(eps*mins*6*1.6).toFixed(0)} دولار. متابعة؟`))return;
+  $('go').disabled=true;$('out').innerHTML='';
+  try{
+    const r=await fetch('/api/create',{method:'POST',headers:H(),body:JSON.stringify({chars,story:$('story').value,lang:$('lang').value,episodes:eps,minutes:mins,consent:$('ok').checked})}),d=await r.json();
+    if(!r.ok)throw new Error(d.error);
+    let j,shown=0;
+    do{await wait(5000);j=await(await fetch('/api/job/'+d.id,{headers:H()})).json();say([j.status,...j.errors.slice(-3)].join(' | '));
+      j.episodes.forEach((e,i)=>{if(e.file&&i>=shown){shown=i+1;$('out').insertAdjacentHTML('beforeend',`<h3>حلقة ${e.n}</h3><video controls src="${e.file}"></video><a href="${e.file}" download style="color:#e9b85c">تنزيل الحلقة</a> ${e.shots.map((s,k)=>`<a href="${s}" download style="color:#9b7bd6">لقطة ${k+1}</a>`).join(' ')}`)}})
+    }while(!j.done);
+  }catch(e){say(e.message)}
+  $('go').disabled=false;
+};
+</script><script src="https://accounts.google.com/gsi/client" async></script></body></html>
