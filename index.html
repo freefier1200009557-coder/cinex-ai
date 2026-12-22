@@ -49,14 +49,14 @@ $('go').onclick=async()=>{
   for(let i=0;i<4;i++){const f=pics[i].files[0],n=q('.n')[i].value.trim();if(f&&n)chars.push({name:n,mime:f.type,data:await b64(f)})}
   const eps=Number($('eps').value),mins=Number($('mins').value);
   if(!chars.length||!$('story').value.trim())return say('أضف القصة وشخصية باسمها وصورتها');
-  if(!confirm(`التكلفة التقريبية لحد ${(eps*mins*6*1.6).toFixed(0)} دولار. متابعة؟`))return;
+  if(!confirm(`متابعة؟ لو ما فيش مفتاح sync.so هتطلع خطة مكتوبة مجاناً، ومع المفاتيح هتتولد فيديوهات (مدفوع).`))return;
   $('go').disabled=true;$('out').innerHTML='';
   try{
     const r=await fetch('/api/create',{method:'POST',headers:H(),body:JSON.stringify({chars,story:$('story').value,lang:$('lang').value,episodes:eps,minutes:mins,consent:$('ok').checked})}),d=await r.json();
     if(!r.ok)throw new Error(d.error);
     let j,shown=0;
     do{await wait(5000);j=await(await fetch('/api/job/'+d.id,{headers:H()})).json();say([j.status,...j.errors.slice(-3)].join(' | '));
-      j.episodes.forEach((e,i)=>{if(e.file&&i>=shown){shown=i+1;$('out').insertAdjacentHTML('beforeend',`<h3>حلقة ${e.n}</h3><video controls src="${e.file}"></video><a href="${e.file}" download style="color:#e9b85c">تنزيل الحلقة</a> ${e.shots.map((s,k)=>`<a href="${s}" download style="color:#9b7bd6">لقطة ${k+1}</a>`).join(' ')}`)}})
+      j.episodes.forEach((e,i)=>{if(e.file&&i>=shown){shown=i+1;$('out').insertAdjacentHTML('beforeend',e.file.endsWith('.txt')?`<h3>حلقة ${e.n}</h3><a href="${e.file}" target="_blank" style="color:#e9b85c">افتح خطة الحلقة (مشاهد وحوار)</a>`:`<h3>حلقة ${e.n}</h3><video controls src="${e.file}"></video><a href="${e.file}" download style="color:#e9b85c">تنزيل الحلقة</a> ${e.shots.map((s,k)=>`<a href="${s}" download style="color:#9b7bd6">لقطة ${k+1}</a>`).join(' ')}`)}})
     }while(!j.done);
   }catch(e){say(e.message)}
   $('go').disabled=false;

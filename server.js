@@ -1,7 +1,8 @@
 const crypto=require('crypto'),http=require('http'),fs=require('fs'),path=require('path'),{execFile}=require('child_process');
 const KEY=process.env.GEMINI_API_KEY,SYNC=process.env.SYNC_API_KEY,CLIENT=process.env.GOOGLE_CLIENT_ID;
 const ADMIN='freefier1200009557@gmail.com',TEXT=process.env.TEXT_MODEL||'gemini-3-flash-preview';
-if(!KEY||!SYNC||!CLIENT){console.error('ضع GEMINI_API_KEY و SYNC_API_KEY و GOOGLE_CLIENT_ID');process.exit(1)}
+const FREE=!SYNC;
+if(!KEY||!CLIENT){console.error('ضع GEMINI_API_KEY و GOOGLE_CLIENT_ID');process.exit(1)}
 const OUT=path.join(__dirname,'videos');fs.mkdirSync(OUT,{recursive:true});
 const DB=path.join(__dirname,'data.json'),db=fs.existsSync(DB)?JSON.parse(fs.readFileSync(DB)):{users:{}};
 const save=()=>fs.writeFileSync(DB,JSON.stringify(db));
@@ -88,6 +89,12 @@ async function run(id,{chars,story,lang,episodes,minutes,user}){
       let shots=await llm([{text:`${bible(chars,lang)}\nFull story: ${story}\nSeason outline:\n${outline.map((o,i)=>`${i+1}. ${o}`).join('\n')}\nPreviously: ${prev||'(start)'}\n\nWrite episode ${e+1}: ${outline[e]}\nReturn a JSON array of exactly ${S} shots, in order, each: {"type":"dialogue"|"action","speaker":"exact character name (dialogue only)","line":"spoken words, max 18 words, simple and very clear (dialogue only)","dir":"how it is said, 2-4 words (dialogue only)","visual":"English description of where they are, how they move (walking, gestures), camera and lighting"}. Mix dialogue and action, keep visuals consistent with earlier shots, and make the voice match each character's gender.`}]);
       shots=(Array.isArray(shots)?shots:[]).filter(s=>s&&s.visual).slice(0,S);
       prev=outline[e];
+      if(FREE){
+        const t=`حلقة ${e+1}: ${outline[e]}\nطابع التصوير: ${style}\n\n`+shots.map((x,i)=>{const c=chars.find(y=>y.name===x.speaker);return `لقطة ${i+1}\nوصف المشهد (الصقه في Flow): ${x.visual}${x.type==='dialogue'&&x.line?`\nالحوار: ${x.speaker}${x.dir?' ('+x.dir+')':''}: ${x.line}\nنوع الصوت: ${c?c.gender==='female'?'امرأة':'رجل':''}`:''}`}).join('\n\n');
+        fs.writeFileSync(F(`${id}-e${e+1}.txt`),t);
+        job.episodes.push({n:e+1,shots:[],file:`/videos/${id}-e${e+1}.txt`});
+        continue;
+      }
       const files=[],ep={n:e+1,shots:[],file:null};job.episodes.push(ep);
       for(let i=0;i<shots.length;i++){
         const s=shots[i],base=`${id}-e${e+1}-${i+1}`,raw=F(base+'-raw.mp4'),mp3=F(base+'.mp3'),out=base+'.mp4';
